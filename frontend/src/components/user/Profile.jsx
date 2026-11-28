@@ -32,6 +32,8 @@ const Profile = () => {
   const [createdTokenValue, setCreatedTokenValue] = useState(null);
   const [tokenCopied, setTokenCopied] = useState(false);
   const [tokenLoading, setTokenLoading] = useState(false);
+  const [notifyByEmail, setNotifyByEmail] = useState(false);
+  const [emailSettingMsg, setEmailSettingMsg] = useState("");
 
   const fetchTokens = async () => {
     try {
@@ -87,6 +89,7 @@ const Profile = () => {
       setEditCompany(response.data.company || "");
       setEditLocation(response.data.location || "");
       setEditWebsite(response.data.website || "");
+      setNotifyByEmail(response.data.notifyByEmail ?? false);
     } catch (err) {
       console.error("Cannot fetch user details: ", err);
     } finally {
@@ -549,6 +552,93 @@ const Profile = () => {
               )}
             </div>
           )}
+
+          {/* ── Email Notification Settings ─────────────────────────────── */}
+          <div
+            style={{
+              marginTop: "32px",
+              padding: "20px",
+              background: "#161b22",
+              border: "1px solid #30363d",
+              borderRadius: "8px",
+            }}
+          >
+            <h3 style={{ margin: "0 0 6px 0", color: "#f0f6fc", fontSize: "1rem" }}>
+              📧 Email Notifications
+            </h3>
+            <p style={{ margin: "0 0 16px 0", color: "#8b949e", fontSize: "0.85rem" }}>
+              Receive email alerts for mentions, PR review requests, new followers, and stars. Requires SMTP to be configured on the server.
+            </p>
+            {emailSettingMsg && (
+              <div
+                style={{
+                  padding: "8px 12px",
+                  background: "#0d1117",
+                  border: "1px solid #238636",
+                  borderRadius: "6px",
+                  color: "#3fb950",
+                  fontSize: "13px",
+                  marginBottom: "12px",
+                }}
+              >
+                {emailSettingMsg}
+              </div>
+            )}
+            <label
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "12px",
+                cursor: "pointer",
+                color: "#c9d1d9",
+                fontSize: "14px",
+              }}
+            >
+              <div
+                onClick={async () => {
+                  const next = !notifyByEmail;
+                  try {
+                    const res = await api.put("/notifications/email-settings", {
+                      notifyByEmail: next,
+                    });
+                    setNotifyByEmail(res.data.notifyByEmail);
+                    setEmailSettingMsg(res.data.message);
+                    setTimeout(() => setEmailSettingMsg(""), 3000);
+                  } catch (err) {
+                    alert(
+                      err.response?.data?.error || "Failed to update email settings"
+                    );
+                  }
+                }}
+                style={{
+                  width: "42px",
+                  height: "24px",
+                  borderRadius: "12px",
+                  background: notifyByEmail ? "#1f6feb" : "#30363d",
+                  position: "relative",
+                  cursor: "pointer",
+                  transition: "background 0.2s",
+                  flexShrink: 0,
+                }}
+              >
+                <div
+                  style={{
+                    width: "18px",
+                    height: "18px",
+                    background: "#fff",
+                    borderRadius: "50%",
+                    position: "absolute",
+                    top: "3px",
+                    left: notifyByEmail ? "21px" : "3px",
+                    transition: "left 0.2s",
+                  }}
+                />
+              </div>
+              {notifyByEmail ? "Email notifications enabled" : "Email notifications disabled"}
+            </label>
+          </div>
+        </div>
+      )}
 
                     {activeTab === "starred" && (
             <div>

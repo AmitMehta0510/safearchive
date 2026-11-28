@@ -1,4 +1,4 @@
-﻿const mongoose = require("mongoose");
+const mongoose = require("mongoose");
 const { Schema } = mongoose;
 
 const UserSchema = new Schema(
@@ -69,6 +69,11 @@ const UserSchema = new Schema(
     googleId: {
       type: String,
       default: null,
+    },
+    // ── Email Notification Preferences ────────────────────────────────────────
+    notifyByEmail: {
+      type: Boolean,
+      default: false,
     },
   },
   { timestamps: true }

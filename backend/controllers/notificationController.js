@@ -1,4 +1,5 @@
-﻿const Notification = require("../models/notificationModel");
+const Notification = require("../models/notificationModel");
+const User = require("../models/userModel");
 
 const getNotifications = async (req, res) => {
   const userId = req.user;
@@ -71,4 +72,25 @@ module.exports = {
   getNotifications,
   markAsRead,
   markAllAsRead,
+  updateEmailSettings,
 };
+
+/** PUT /notifications/email-settings  — toggle email notifications */
+async function updateEmailSettings(req, res) {
+  const userId = req.user;
+  const { notifyByEmail } = req.body;
+  if (typeof notifyByEmail !== "boolean")
+    return res.status(400).json({ error: "notifyByEmail must be a boolean" });
+  try {
+    const user = await User.findByIdAndUpdate(
+      userId,
+      { notifyByEmail },
+      { new: true, select: "notifyByEmail email" }
+    );
+    if (!user) return res.status(404).json({ error: "User not found" });
+    res.json({ notifyByEmail: user.notifyByEmail, message: `Email notifications ${notifyByEmail ? "enabled" : "disabled"}` });
+  } catch (err) {
+    console.error("Error updating email settings:", err.message);
+    res.status(500).json({ error: "Server error" });
+  }
+}
