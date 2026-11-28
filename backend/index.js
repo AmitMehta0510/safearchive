@@ -9,6 +9,10 @@ const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const { Server } = require("socket.io");
 const mainRouter = require("./routes/main.router");
+const session = require("express-session");
+const passport = require("passport");
+// Load passport strategies
+require("./controllers/oauthController");
 
 const yargs = require("yargs");
 const { hideBin } = require("yargs/helpers");
@@ -189,6 +193,21 @@ function startServer() {
   // Body parsing
   app.use(bodyParser.json({ limit: "10mb" }));
   app.use(express.json({ limit: "10mb" }));
+
+  // Session (needed only for OAuth flow handshake)
+  app.use(
+    session({
+      secret: process.env.SESSION_SECRET || "safearchive_session_secret_2024",
+      resave: false,
+      saveUninitialized: false,
+      cookie: {
+        secure: process.env.NODE_ENV === "production",
+        maxAge: 10 * 60 * 1000, // 10 minutes — just for OAuth dance
+      },
+    })
+  );
+  app.use(passport.initialize());
+  app.use(passport.session());
 
   // Database
   const mongoURI = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/safearchive";

@@ -60,6 +60,16 @@ const UserSchema = new Schema(
         ref: "Repository",
       },
     ],
+    // ── OAuth / Social Login ───────────────────────────────────────────────────
+    provider: {
+      type: String,
+      enum: ["local", "google"],
+      default: "local",
+    },
+    googleId: {
+      type: String,
+      default: null,
+    },
   },
   { timestamps: true }
 );

@@ -1,4 +1,4 @@
-﻿const express = require("express");
+const express = require("express");
 const userRouter = require("./user.router");
 const repoRouter = require("./repo.router");
 const issueRouter = require("./issue.router");
@@ -9,6 +9,7 @@ const actionRouter = require("./action.router");
 const releaseRouter = require("./release.router");
 const searchRouter = require("./search.router");
 const orgRouter = require("./org.router");
+const oauthRouter = require("./oauth.router");
 
 const mainRouter = express.Router();
 
@@ -22,6 +23,7 @@ mainRouter.use(actionRouter);
 mainRouter.use(releaseRouter);
 mainRouter.use(searchRouter);
 mainRouter.use(orgRouter);
+mainRouter.use(oauthRouter);
 
 mainRouter.get("/", (req, res) => {
   res.send("Hello, this is your SafeArchive Git Server API!");

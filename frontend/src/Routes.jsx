@@ -10,6 +10,7 @@ import CreateRepository from "./components/CreateRepository";
 import RepoDetail from "./components/repo/RepoDetail";
 import SearchPage from "./components/search/SearchPage";
 import OrgPage from "./components/org/OrgPage";
+import OAuthCallback from "./components/auth/OAuthCallback";
 
 // Auth Context
 import { useAuth } from "./authContext";
@@ -29,7 +30,7 @@ const ProjectRoutes = () => {
 
     if (
       !userId &&
-      !["/auth", "/signup"].includes(window.location.pathname)
+      !["/auth", "/signup", "/oauth-callback"].includes(window.location.pathname)
     ) {
       navigate("/auth");
     }
@@ -83,6 +84,10 @@ const ProjectRoutes = () => {
     {
       path: "/org/:slug",
       element: <OrgPage />,
+    },
+    {
+      path: "/oauth-callback",
+      element: <OAuthCallback />,
     },
   ]);
 
