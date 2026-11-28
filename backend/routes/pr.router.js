@@ -1,4 +1,4 @@
-﻿const express = require("express");
+const express = require("express");
 const prController = require("../controllers/prController");
 const authMiddleware = require("../middleware/authMiddleware");
 
