@@ -554,6 +554,7 @@ const Profile = () => {
           )}
 
           {/* ── Email Notification Settings ─────────────────────────────── */}
+          {activeTab === "tokens" && (
           <div
             style={{
               marginTop: "32px",
@@ -637,10 +638,9 @@ const Profile = () => {
               {notifyByEmail ? "Email notifications enabled" : "Email notifications disabled"}
             </label>
           </div>
-        </div>
-      )}
+          )}
 
-                    {activeTab === "starred" && (
+          {activeTab === "starred" && (
             <div>
               <h4 style={{ color: "#f0f6fc", marginBottom: "16px", fontSize: "1rem" }}>
                 Starred Repositories ({starredList.length})
