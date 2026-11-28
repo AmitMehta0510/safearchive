@@ -37,6 +37,11 @@ repoRouter.post("/repo/create", authMiddleware, validateCreateRepo, validate, re
 repoRouter.post("/repo/:id/commit", authMiddleware, validateRecordCommit, validate, repoController.recordCommit);
 repoRouter.post("/repo/:id/fork", authMiddleware, repoController.forkRepository);
 
+// ── Branch Protection Rules ───────────────────────────────────────────────────
+repoRouter.get("/repo/:id/protected-branches", repoController.getProtectedBranches);
+repoRouter.put("/repo/:id/protected-branches", authMiddleware, repoController.upsertProtectedBranch);
+repoRouter.delete("/repo/:id/protected-branches/:branchName", authMiddleware, repoController.deleteProtectedBranch);
+
 // ── Protected: login + ownership required ─────────────────────────────────────
 repoRouter.put("/repo/update/:id", authMiddleware, ownershipMiddleware, validateUpdateRepo, validate, repoController.updateRepositoryById);
 repoRouter.patch("/repo/toggle/:id", authMiddleware, ownershipMiddleware, repoController.toggleVisibilityById);

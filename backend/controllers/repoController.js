@@ -339,6 +339,20 @@ const recordCommit = async (req, res) => {
       return res.status(404).json({ error: "Repository not found" });
     }
 
+    // ── Branch Protection: reject direct push if branch is protected with requirePR ──
+    const targetBranchForProtection = (req.body && req.body.branch) || "main";
+    const branchRule = (repository.protectedBranches || []).find(
+      (pb) => pb.name === targetBranchForProtection
+    );
+    if (branchRule && branchRule.requirePR) {
+      const isOwner = repository.owner.toString() === req.user.toString();
+      if (!isOwner || branchRule.restrictPushToAdmins) {
+        return res.status(403).json({
+          error: `Branch '${targetBranchForProtection}' is protected. Direct pushes are disabled — please open a Pull Request.`,
+        });
+      }
+    }
+
     // Prevent duplicate commits (idempotent CLI sync)
     const alreadyRecorded = repository.commits.some((c) => c.commitID === commitID);
     if (alreadyRecorded) {
@@ -1253,6 +1267,66 @@ const forkRepository = async (req, res) => {
   }
 };
 
+// ── Protected Branches ────────────────────────────────────────────────────────
+
+/** GET /repo/:id/protected-branches  — list all rules */
+const getProtectedBranches = async (req, res) => {
+  try {
+    const repo = await Repository.findById(req.params.id);
+    if (!repo) return res.status(404).json({ error: "Repository not found" });
+    res.json({ protectedBranches: repo.protectedBranches || [] });
+  } catch (err) {
+    console.error("Error fetching protected branches:", err);
+    res.status(500).json({ error: "Server error" });
+  }
+};
+
+/** PUT /repo/:id/protected-branches  — upsert a rule (owner only) */
+const upsertProtectedBranch = async (req, res) => {
+  const { name, requirePR = true, requiredReviewers = 1, allowForcePush = false, restrictPushToAdmins = false } = req.body;
+  if (!name) return res.status(400).json({ error: "Branch name is required" });
+  try {
+    const repo = await Repository.findById(req.params.id);
+    if (!repo) return res.status(404).json({ error: "Repository not found" });
+    if (repo.owner.toString() !== req.user.toString())
+      return res.status(403).json({ error: "Only the repository owner can configure branch protection" });
+    const existing = repo.protectedBranches.find((pb) => pb.name === name);
+    if (existing) {
+      existing.requirePR = requirePR;
+      existing.requiredReviewers = requiredReviewers;
+      existing.allowForcePush = allowForcePush;
+      existing.restrictPushToAdmins = restrictPushToAdmins;
+    } else {
+      repo.protectedBranches.push({ name, requirePR, requiredReviewers, allowForcePush, restrictPushToAdmins });
+    }
+    await repo.save();
+    res.json({ message: "Branch protection rule saved", protectedBranches: repo.protectedBranches });
+  } catch (err) {
+    console.error("Error upserting branch protection:", err);
+    res.status(500).json({ error: "Server error" });
+  }
+};
+
+/** DELETE /repo/:id/protected-branches/:branchName  — remove a rule (owner only) */
+const deleteProtectedBranch = async (req, res) => {
+  const { branchName } = req.params;
+  try {
+    const repo = await Repository.findById(req.params.id);
+    if (!repo) return res.status(404).json({ error: "Repository not found" });
+    if (repo.owner.toString() !== req.user.toString())
+      return res.status(403).json({ error: "Only the repository owner can remove branch protection" });
+    const before = repo.protectedBranches.length;
+    repo.protectedBranches = repo.protectedBranches.filter((pb) => pb.name !== branchName);
+    if (repo.protectedBranches.length === before)
+      return res.status(404).json({ error: "Protection rule not found for that branch" });
+    await repo.save();
+    res.json({ message: "Branch protection rule removed", protectedBranches: repo.protectedBranches });
+  } catch (err) {
+    console.error("Error deleting branch protection:", err);
+    res.status(500).json({ error: "Server error" });
+  }
+};
+
 module.exports = {
   getCollaborators,
   addCollaborator,
@@ -1277,4 +1351,7 @@ module.exports = {
   downloadRepoZip,
   createOrUpdateFile,
   forkRepository,
+  getProtectedBranches,
+  upsertProtectedBranch,
+  deleteProtectedBranch,
 };

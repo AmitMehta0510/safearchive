@@ -113,6 +113,16 @@ const RepositorySchema = new Schema(
       type: Number,
       default: 0,
     },
+    // ── Branch Protection Rules ────────────────────────────────────────────────
+    protectedBranches: [
+      {
+        name: { type: String, required: true },
+        requirePR: { type: Boolean, default: true },
+        requiredReviewers: { type: Number, default: 1 },
+        allowForcePush: { type: Boolean, default: false },
+        restrictPushToAdmins: { type: Boolean, default: false },
+      },
+    ],
   },
   { timestamps: true }
 );

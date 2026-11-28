@@ -299,6 +299,11 @@ const RepoDetail = () => {
   const [forkCount, setForkCount] = useState(0);
   const [isForking, setIsForking] = useState(false);
 
+  // Branch Protection state
+  const [protectedBranches, setProtectedBranches] = useState([]);
+  const [pbForm, setPbForm] = useState({ name: "", requirePR: true, requiredReviewers: 1, allowForcePush: false, restrictPushToAdmins: false });
+  const [pbMessage, setPbMessage] = useState("");
+
   const currentUserId = localStorage.getItem("userId");
   usePageMeta(
     repo ? `${repo.name}` : "Repository",
@@ -345,6 +350,11 @@ const RepoDetail = () => {
       try {
         const collabRes = await api.get(`/repo/${id}/collaborators`);
         setCollaborators(collabRes.data?.collaborators || []);
+      } catch {}
+      // Fetch protected branches
+      try {
+        const pbRes = await api.get(`/repo/${id}/protected-branches`);
+        setProtectedBranches(pbRes.data?.protectedBranches || []);
       } catch {}
       // Fetch pull requests
       try {
@@ -2035,6 +2045,106 @@ const RepoDetail = () => {
                   ))}
                 </div>
               )}
+            </section>
+
+            {/* Branch Protection Rules */}
+            <section className="settings-section">
+              <h3>🔒 Branch Protection Rules</h3>
+              <p style={{ fontSize: "0.85rem", color: "#8b949e", marginBottom: "12px" }}>
+                Protected branches require pull requests and prevent direct pushes.
+              </p>
+              {pbMessage && <div className="settings-alert-success">{pbMessage}</div>}
+
+              {/* Existing rules */}
+              {protectedBranches.length > 0 && (
+                <div style={{ marginBottom: "16px" }}>
+                  {protectedBranches.map((pb) => (
+                    <div key={pb.name} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 12px", background: "#161b22", border: "1px solid #30363d", borderRadius: "6px", marginBottom: "8px" }}>
+                      <div>
+                        <strong style={{ color: "#58a6ff", fontFamily: "monospace" }}>{pb.name}</strong>
+                        <span style={{ color: "#8b949e", fontSize: "12px", marginLeft: "10px" }}>
+                          {pb.requirePR ? "Requires PR" : "Direct push allowed"} · min {pb.requiredReviewers} reviewer(s)
+                          {pb.allowForcePush ? " · Force push allowed" : ""}
+                          {pb.restrictPushToAdmins ? " · Restricts admins" : ""}
+                        </span>
+                      </div>
+                      <button
+                        className="btn-danger"
+                        style={{ padding: "4px 10px", fontSize: "12px" }}
+                        onClick={async () => {
+                          try {
+                            const res = await api.delete(`/repo/${id}/protected-branches/${pb.name}`);
+                            setProtectedBranches(res.data.protectedBranches);
+                            setPbMessage(`Protection removed from '${pb.name}'`);
+                            setTimeout(() => setPbMessage(""), 3000);
+                          } catch (err) {
+                            alert(err.response?.data?.error || "Failed to remove rule");
+                          }
+                        }}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Add / update rule form */}
+              <div style={{ display: "flex", flexDirection: "column", gap: "10px", maxWidth: "480px" }}>
+                <div style={{ display: "flex", gap: "8px" }}>
+                  <select
+                    value={pbForm.name}
+                    onChange={(e) => setPbForm((f) => ({ ...f, name: e.target.value }))}
+                    className="pr-branch-select"
+                    style={{ flex: 1 }}
+                  >
+                    <option value="">— choose branch —</option>
+                    {branches.map((b) => (
+                      <option key={b.name} value={b.name}>{b.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <label style={{ display: "flex", alignItems: "center", gap: "8px", color: "#c9d1d9", fontSize: "14px" }}>
+                  <input type="checkbox" checked={pbForm.requirePR} onChange={(e) => setPbForm((f) => ({ ...f, requirePR: e.target.checked }))} />
+                  Require pull request before merging
+                </label>
+                <label style={{ display: "flex", alignItems: "center", gap: "8px", color: "#c9d1d9", fontSize: "14px" }}>
+                  <input type="checkbox" checked={pbForm.allowForcePush} onChange={(e) => setPbForm((f) => ({ ...f, allowForcePush: e.target.checked }))} />
+                  Allow force push
+                </label>
+                <label style={{ display: "flex", alignItems: "center", gap: "8px", color: "#c9d1d9", fontSize: "14px" }}>
+                  <input type="checkbox" checked={pbForm.restrictPushToAdmins} onChange={(e) => setPbForm((f) => ({ ...f, restrictPushToAdmins: e.target.checked }))} />
+                  Restrict pushes even for admins
+                </label>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <label style={{ color: "#c9d1d9", fontSize: "14px" }}>Required reviewers:</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={10}
+                    value={pbForm.requiredReviewers}
+                    onChange={(e) => setPbForm((f) => ({ ...f, requiredReviewers: parseInt(e.target.value, 10) || 0 }))}
+                    style={{ width: "60px", background: "#0d1117", color: "#c9d1d9", border: "1px solid #30363d", borderRadius: "4px", padding: "4px 8px" }}
+                  />
+                </div>
+                <button
+                  className="btn-primary"
+                  disabled={!pbForm.name}
+                  onClick={async () => {
+                    try {
+                      const res = await api.put(`/repo/${id}/protected-branches`, pbForm);
+                      setProtectedBranches(res.data.protectedBranches);
+                      setPbMessage(`Branch '${pbForm.name}' is now protected.`);
+                      setTimeout(() => setPbMessage(""), 3000);
+                      setPbForm({ name: "", requirePR: true, requiredReviewers: 1, allowForcePush: false, restrictPushToAdmins: false });
+                    } catch (err) {
+                      alert(err.response?.data?.error || "Failed to save protection rule");
+                    }
+                  }}
+                >
+                  Save Protection Rule
+                </button>
+              </div>
             </section>
 
             <section className="settings-section danger-zone">
