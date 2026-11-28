@@ -2005,3 +2005,12 @@
   color: #f85149;
   border: 1px solid #da3633;
 }
+
+/* ── Inline PR Comment Styles ────────────────────────────────────────────── */
+.inline-add-btn.hidden {
+  display: none;
+}
+
+.diff-line-row:hover .inline-add-btn {
+  display: inline-block;
+}

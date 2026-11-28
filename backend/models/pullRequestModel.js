@@ -65,6 +65,11 @@ const PullRequestSchema = new Schema(
           type: Date,
           default: Date.now,
         },
+        // ── Inline diff comment fields (optional) ────────────────────────────
+        filePath: { type: String, default: null },     // e.g. "src/app.js"
+        lineNumber: { type: Number, default: null },   // line number in diff
+        side: { type: String, enum: ["left", "right", null], default: null }, // which column
+        isInline: { type: Boolean, default: false },
         reactions: [
           {
             emoji: { type: String, required: true },

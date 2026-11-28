@@ -13,6 +13,10 @@ const PullRequestDetail = ({ prId, repoId, onBack, onUpdated }) => {
   const [statusCheck, setStatusCheck] = useState(null);
   const [togglingStatus, setTogglingStatus] = useState(false);
   const [error, setError] = useState("");
+  const [inlineCommentMap, setInlineCommentMap] = useState({});
+  const [activeInlineInput, setActiveInlineInput] = useState(null); // { filePath, lineNumber, side }
+  const [inlineInputContent, setInlineInputContent] = useState("");
+  const [submittingInline, setSubmittingInline] = useState(false);
 
   const currentUserId = localStorage.getItem("userId");
 
@@ -46,6 +50,16 @@ const PullRequestDetail = ({ prId, repoId, onBack, onUpdated }) => {
       const res = await api.get(`/repo/${repoId}/pulls/${prId}`);
       setPrData(res.data.pullRequest);
       setDiffData(res.data.diff);
+      // Build inline comment map
+      const map = {};
+      (res.data.pullRequest?.comments || []).forEach((c) => {
+        if (c.isInline && c.filePath != null && c.lineNumber != null) {
+          const key = `${c.filePath}:${c.lineNumber}`;
+          if (!map[key]) map[key] = [];
+          map[key].push(c);
+        }
+      });
+      setInlineCommentMap(map);
     } catch (err) {
       console.error("Error fetching PR details:", err);
       setError("Failed to load pull request details.");
@@ -77,6 +91,34 @@ const PullRequestDetail = ({ prId, repoId, onBack, onUpdated }) => {
       alert(err.response?.data?.error || "Failed to post comment.");
     } finally {
       setSubmittingComment(false);
+    }
+  };
+
+  const handleAddInlineComment = async (filePath, lineNumber, side) => {
+    if (!inlineInputContent.trim()) return;
+    try {
+      setSubmittingInline(true);
+      const res = await api.post(`/repo/${repoId}/pulls/${prId}/inline-comments`, {
+        content: inlineInputContent.trim(),
+        filePath,
+        lineNumber,
+        side,
+      });
+      const key = `${filePath}:${lineNumber}`;
+      setInlineCommentMap((prev) => ({
+        ...prev,
+        [key]: [...(prev[key] || []), res.data.comment],
+      }));
+      setPrData((prev) => ({
+        ...prev,
+        comments: res.data.comments || prev.comments,
+      }));
+      setInlineInputContent("");
+      setActiveInlineInput(null);
+    } catch (err) {
+      alert(err.response?.data?.error || "Failed to post inline comment.");
+    } finally {
+      setSubmittingInline(false);
     }
   };
 
@@ -438,16 +480,145 @@ const PullRequestDetail = ({ prId, repoId, onBack, onUpdated }) => {
                 </div>
 
                 <div className="pr-diff-code-body">
-                  {(file.diffLines || []).map((line, lIdx) => (
-                    <div key={lIdx} className={`diff-line-row ${line.type}`}>
-                      <span className="diff-ln old-ln">{line.oldLine || ""}</span>
-                      <span className="diff-ln new-ln">{line.newLine || ""}</span>
-                      <span className="diff-prefix">
-                        {line.type === "added" ? "+" : line.type === "deleted" ? "-" : " "}
-                      </span>
-                      <pre className="diff-line-text">{line.text}</pre>
-                    </div>
-                  ))}
+                  {(file.diffLines || []).map((line, lIdx) => {
+                    const lineNo = line.newLine || line.oldLine || lIdx + 1;
+                    const side = line.type === "deleted" ? "left" : "right";
+                    const mapKey = `${file.path}:${lineNo}`;
+                    const lineComments = inlineCommentMap[mapKey] || [];
+                    const isActive =
+                      activeInlineInput &&
+                      activeInlineInput.filePath === file.path &&
+                      activeInlineInput.lineNumber === lineNo;
+                    return (
+                      <React.Fragment key={lIdx}>
+                        <div
+                          className={`diff-line-row ${line.type}`}
+                          style={{ position: "relative" }}
+                          onMouseEnter={(e) =>
+                            e.currentTarget.querySelector(".inline-add-btn")?.classList.remove("hidden")
+                          }
+                          onMouseLeave={(e) =>
+                            e.currentTarget.querySelector(".inline-add-btn")?.classList.add("hidden")
+                          }
+                        >
+                          <span className="diff-ln old-ln">{line.oldLine || ""}</span>
+                          <span className="diff-ln new-ln">{line.newLine || ""}</span>
+                          <span className="diff-prefix">
+                            {line.type === "added" ? "+" : line.type === "deleted" ? "-" : " "}
+                          </span>
+                          <pre className="diff-line-text">{line.text}</pre>
+                          <button
+                            className="inline-add-btn hidden"
+                            title="Add inline comment"
+                            onClick={() => {
+                              setActiveInlineInput({ filePath: file.path, lineNumber: lineNo, side });
+                              setInlineInputContent("");
+                            }}
+                            style={{
+                              position: "absolute",
+                              right: "8px",
+                              top: "50%",
+                              transform: "translateY(-50%)",
+                              background: "#1f6feb",
+                              color: "#fff",
+                              border: "none",
+                              borderRadius: "4px",
+                              padding: "2px 8px",
+                              cursor: "pointer",
+                              fontSize: "12px",
+                              zIndex: 10,
+                            }}
+                          >
+                            +
+                          </button>
+                        </div>
+
+                        {/* Existing inline comments */}
+                        {lineComments.map((ic) => (
+                          <div
+                            key={ic._id}
+                            style={{
+                              background: "#1c2128",
+                              borderLeft: "3px solid #1f6feb",
+                              padding: "8px 12px",
+                              margin: "2px 0",
+                              fontSize: "13px",
+                              color: "#c9d1d9",
+                            }}
+                          >
+                            <strong style={{ color: "#58a6ff" }}>
+                              {ic.author?.username || "user"}
+                            </strong>{" "}
+                            <span style={{ color: "#6e7681", fontSize: "11px" }}>
+                              {new Date(ic.createdAt).toLocaleString()}
+                            </span>
+                            <div style={{ marginTop: "4px" }}>{ic.content}</div>
+                          </div>
+                        ))}
+
+                        {/* Inline comment input box */}
+                        {isActive && (
+                          <div
+                            style={{
+                              background: "#161b22",
+                              border: "1px solid #30363d",
+                              borderRadius: "6px",
+                              padding: "12px",
+                              margin: "4px 0",
+                            }}
+                          >
+                            <textarea
+                              rows={3}
+                              value={inlineInputContent}
+                              onChange={(e) => setInlineInputContent(e.target.value)}
+                              placeholder="Leave an inline comment…"
+                              style={{
+                                width: "100%",
+                                background: "#0d1117",
+                                color: "#c9d1d9",
+                                border: "1px solid #30363d",
+                                borderRadius: "4px",
+                                padding: "8px",
+                                fontFamily: "monospace",
+                                fontSize: "13px",
+                                resize: "vertical",
+                              }}
+                            />
+                            <div
+                              style={{ display: "flex", gap: "8px", marginTop: "8px", justifyContent: "flex-end" }}
+                            >
+                              <button
+                                onClick={() => setActiveInlineInput(null)}
+                                style={{
+                                  background: "transparent",
+                                  color: "#8b949e",
+                                  border: "1px solid #30363d",
+                                  borderRadius: "4px",
+                                  padding: "4px 12px",
+                                  cursor: "pointer",
+                                }}
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                className="btn-primary"
+                                disabled={submittingInline || !inlineInputContent.trim()}
+                                onClick={() =>
+                                  handleAddInlineComment(
+                                    activeInlineInput.filePath,
+                                    activeInlineInput.lineNumber,
+                                    activeInlineInput.side
+                                  )
+                                }
+                              >
+                                {submittingInline ? "Posting…" : "Add comment"}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
                 </div>
               </div>
             ))

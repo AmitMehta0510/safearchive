@@ -619,6 +619,49 @@ const togglePRReaction = async (req, res) => {
   }
 };
 
+// 6b. Add Inline PR Comment (on specific diff line)
+const addInlinePRComment = async (req, res) => {
+  const { id, prId } = req.params;
+  const { content, filePath, lineNumber, side = "right" } = req.body;
+  const userId = req.user;
+  if (!content?.trim())
+    return res.status(400).json({ error: "Content is required" });
+  if (!filePath || lineNumber == null)
+    return res.status(400).json({ error: "filePath and lineNumber are required" });
+  try {
+    let query = { repository: id };
+    if (mongoose.Types.ObjectId.isValid(prId)) query._id = prId;
+    else query.prNumber = parseInt(prId, 10);
+    const pullRequest = await PullRequest.findOne(query);
+    if (!pullRequest) return res.status(404).json({ error: "Pull request not found" });
+    const comment = {
+      author: userId,
+      content: content.trim(),
+      filePath,
+      lineNumber,
+      side,
+      isInline: true,
+    };
+    pullRequest.comments.push(comment);
+    await pullRequest.save();
+    const populated = await PullRequest.findById(pullRequest._id).populate(
+      "comments.author",
+      "username avatar"
+    );
+    const newComment = populated.comments[populated.comments.length - 1];
+    const io = req.app.get("io");
+    if (io)
+      io.to("repo_" + id).emit("pr_inline_comment", {
+        prId: pullRequest._id,
+        comment: newComment,
+      });
+    res.status(201).json({ comment: newComment, comments: populated.comments });
+  } catch (err) {
+    console.error("Error adding inline PR comment:", err);
+    res.status(500).json({ error: "Server error" });
+  }
+};
+
 module.exports = {
   togglePRReaction,
   createPullRequest,
@@ -626,6 +669,7 @@ module.exports = {
   getPullRequestById,
   compareBranches,
   addPRComment,
+  addInlinePRComment,
   mergePullRequest,
   togglePRStatus,
 };
