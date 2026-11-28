@@ -1,4 +1,4 @@
-﻿const mongoose = require("mongoose");
+const mongoose = require("mongoose");
 const { Schema } = mongoose;
 
 const RepositorySchema = new Schema(
@@ -95,6 +95,24 @@ const RepositorySchema = new Schema(
         ],
       },
     ],
+    // ── Fork metadata ─────────────────────────────────────────────────────────
+    isFork: {
+      type: Boolean,
+      default: false,
+    },
+    forkedFrom: {
+      type: Schema.Types.ObjectId,
+      ref: "Repository",
+      default: null,
+    },
+    forkCount: {
+      type: Number,
+      default: 0,
+    },
+    starCount: {
+      type: Number,
+      default: 0,
+    },
   },
   { timestamps: true }
 );

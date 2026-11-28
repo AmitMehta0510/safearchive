@@ -1,4 +1,4 @@
-﻿const express = require("express");
+const express = require("express");
 const repoController = require("../controllers/repoController");
 const authMiddleware = require("../middleware/authMiddleware");
 const ownershipMiddleware = require("../middleware/ownershipMiddleware");
@@ -35,6 +35,7 @@ repoRouter.delete("/repo/:id/collaborators/:userId", authMiddleware, repoControl
 // ── Protected: login required ─────────────────────────────────────────────────
 repoRouter.post("/repo/create", authMiddleware, validateCreateRepo, validate, repoController.createRepository);
 repoRouter.post("/repo/:id/commit", authMiddleware, validateRecordCommit, validate, repoController.recordCommit);
+repoRouter.post("/repo/:id/fork", authMiddleware, repoController.forkRepository);
 
 // ── Protected: login + ownership required ─────────────────────────────────────
 repoRouter.put("/repo/update/:id", authMiddleware, ownershipMiddleware, validateUpdateRepo, validate, repoController.updateRepositoryById);

@@ -147,7 +147,8 @@ const getRepositoryById = async (req, res) => {
     }
     const repository = await Repository.findById(id)
       .populate("owner", "username email")
-      .populate("issues");
+      .populate("issues")
+      .populate("forkedFrom", "name owner");
 
     if (!repository) {
       return res.status(404).json({ error: "Repository not found" });
@@ -1154,6 +1155,104 @@ const removeCollaborator = async (req, res) => {
   }
 };
 
+// ── Fork Repository ───────────────────────────────────────────────────────────
+const forkRepository = async (req, res) => {
+  const { id } = req.params;         // source repo ID
+  const forkerId = req.user;         // authenticated user doing the fork
+
+  try {
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ error: "Invalid repository ID" });
+    }
+
+    const source = await Repository.findById(id).populate("owner", "username");
+    if (!source) {
+      return res.status(404).json({ error: "Repository not found" });
+    }
+    if (source.visibility === "private" && source.owner._id.toString() !== forkerId.toString()) {
+      return res.status(403).json({ error: "Cannot fork a private repository" });
+    }
+
+    // Prevent forking your own repo
+    if (source.owner._id.toString() === forkerId.toString()) {
+      return res.status(400).json({ error: "You cannot fork your own repository" });
+    }
+
+    // Prevent duplicate fork (user already has a fork of this repo)
+    const existingFork = await Repository.findOne({ owner: forkerId, forkedFrom: id });
+    if (existingFork) {
+      return res.status(400).json({ error: "You have already forked this repository", fork: existingFork });
+    }
+
+    // Deep-copy files, branches, and commits
+    const forkedRepo = new Repository({
+      name: source.name,
+      description: source.description ? `Forked from ${source.owner.username}/${source.name}` : "",
+      defaultBranch: source.defaultBranch,
+      visibility: "public",
+      owner: forkerId,
+      isFork: true,
+      forkedFrom: source._id,
+      forkCount: 0,
+      starCount: 0,
+      files: source.files.map((f) => ({
+        path: f.path,
+        content: f.content,
+        size: f.size,
+        branch: f.branch,
+        lastModified: f.lastModified,
+        lastCommitMessage: f.lastCommitMessage,
+      })),
+      branches: source.branches.map((b) => ({
+        name: b.name,
+        headCommit: b.headCommit,
+        createdAt: b.createdAt,
+        createdBy: forkerId,
+      })),
+      commits: source.commits.map((c) => ({
+        commitID: c.commitID,
+        message: c.message,
+        date: c.date,
+        branch: c.branch,
+        files: [...(c.files || [])],
+      })),
+    });
+
+    const saved = await forkedRepo.save();
+
+    // Add repo to forker's repositories list
+    await User.findByIdAndUpdate(forkerId, { $addToSet: { repositories: saved._id } });
+
+    // Increment forkCount on the original repo
+    await Repository.findByIdAndUpdate(id, { $inc: { forkCount: 1 } });
+
+    // Real-time broadcast
+    const io = req.app.get("io");
+    if (io) {
+      io.emit("activity", {
+        type: "repo_forked",
+        repoName: source.name,
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    res.status(201).json({
+      message: `Repository forked successfully`,
+      fork: {
+        _id: saved._id,
+        name: saved.name,
+        forkedFrom: { _id: source._id, name: source.name, owner: source.owner },
+      },
+    });
+  } catch (err) {
+    console.error("Error forking repository:", err.message);
+    if (err.code === 11000) {
+      return res.status(400).json({ error: "You already have a repository with this name" });
+    }
+    res.status(500).json({ error: "Server error" });
+  }
+};
+
 module.exports = {
   getCollaborators,
   addCollaborator,
@@ -1177,4 +1276,5 @@ module.exports = {
   getCommitDiff,
   downloadRepoZip,
   createOrUpdateFile,
+  forkRepository,
 };

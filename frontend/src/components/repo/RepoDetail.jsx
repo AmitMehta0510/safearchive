@@ -295,6 +295,10 @@ const RepoDetail = () => {
   const [isStarred, setIsStarred] = useState(false);
   const [starCount, setStarCount] = useState(0);
 
+  // Fork state
+  const [forkCount, setForkCount] = useState(0);
+  const [isForking, setIsForking] = useState(false);
+
   const currentUserId = localStorage.getItem("userId");
   usePageMeta(
     repo ? `${repo.name}` : "Repository",
@@ -313,6 +317,7 @@ const RepoDetail = () => {
       setRepo(repoData);
       setNewDescription(repoData?.description || "");
       setStarCount(repoData?.starCount ?? (repoData?.starRepos?.length ?? 0));
+      setForkCount(repoData?.forkCount ?? 0);
 
       // Fetch branches
       try {
@@ -791,6 +796,25 @@ const RepoDetail = () => {
     }
   };
 
+  const handleFork = async () => {
+    if (!currentUserId) {
+      alert("Please log in to fork this repository.");
+      return;
+    }
+    if (isForking) return;
+    setIsForking(true);
+    try {
+      const res = await api.post(`/repo/${id}/fork`);
+      setForkCount((c) => c + 1);
+      alert(`✅ Forked successfully! Your fork: ${res.data.fork.name}`);
+    } catch (err) {
+      const msg = err.response?.data?.error || "Failed to fork repository.";
+      alert(msg);
+    } finally {
+      setIsForking(false);
+    }
+  };
+
   if (loading && !repo) {
     return (
       <>
@@ -849,6 +873,18 @@ const RepoDetail = () => {
               <span style={{ color: "#f0f6fc" }}>{repo.name}</span>
               <span className="badge-visibility">{repo.visibility}</span>
             </div>
+            {/* Forked-from badge */}
+            {repo.isFork && repo.forkedFrom && (
+              <div style={{ fontSize: "0.8rem", color: "#8b949e", marginTop: "4px" }}>
+                forked from{" "}
+                <span
+                  style={{ color: "#58a6ff", cursor: "pointer" }}
+                  onClick={() => window.location.href = `/repo/${repo.forkedFrom._id || repo.forkedFrom}`}
+                >
+                  {repo.forkedFrom.name || "parent repository"}
+                </span>
+              </div>
+            )}
 
             <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
               <BranchDropdown
@@ -872,6 +908,32 @@ const RepoDetail = () => {
                 <span>{isStarred ? "★ Starred" : "☆ Star"}</span>
                 {starCount > 0 && <span className="tab-counter">{starCount}</span>}
               </button>
+
+              {/* Fork button — hidden on own repo */}
+              {!isOwner && (
+                <button
+                  className="btn-secondary"
+                  onClick={handleFork}
+                  disabled={isForking}
+                  title="Fork this repository"
+                  style={{ display: "flex", alignItems: "center", gap: "6px" }}
+                >
+                  <svg height="14" viewBox="0 0 16 16" width="14" fill="currentColor">
+                    <path d="M5 5.372v.878c0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75v-.878a2.25 2.25 0 1 1 1.5 0v.878a2.25 2.25 0 0 1-2.25 2.25h-1.5v2.128a2.251 2.251 0 1 1-1.5 0V8.5h-1.5A2.25 2.25 0 0 1 3.5 6.25v-.878a2.25 2.25 0 1 1 1.5 0ZM5 3.25a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0Zm6.75.75a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm-3 8.75a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0Z" />
+                  </svg>
+                  <span>{isForking ? "Forking…" : "Fork"}</span>
+                  {forkCount > 0 && <span className="tab-counter">{forkCount}</span>}
+                </button>
+              )}
+              {/* Show fork count on owner's view too */}
+              {isOwner && forkCount > 0 && (
+                <span className="btn-secondary" style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "default" }}>
+                  <svg height="14" viewBox="0 0 16 16" width="14" fill="#8b949e">
+                    <path d="M5 5.372v.878c0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75v-.878a2.25 2.25 0 1 1 1.5 0v.878a2.25 2.25 0 0 1-2.25 2.25h-1.5v2.128a2.251 2.251 0 1 1-1.5 0V8.5h-1.5A2.25 2.25 0 0 1 3.5 6.25v-.878a2.25 2.25 0 1 1 1.5 0ZM5 3.25a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0Zm6.75.75a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm-3 8.75a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0Z" />
+                  </svg>
+                  <span className="tab-counter">{forkCount}</span>
+                </span>
+              )}
 
               <button
                 className="btn-secondary"

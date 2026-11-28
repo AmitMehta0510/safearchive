@@ -328,6 +328,8 @@ const toggleStarRepo = async (req, res) => {
     }
 
     const starCount = await User.countDocuments({ starRepos: repoId });
+    // Keep denormalized starCount on the repo document in sync
+    await Repository.findByIdAndUpdate(repoId, { starCount });
     res.json({ message: isStarred ? "Repository unstarred" : "Repository starred", isStarred: !isStarred, starCount });
   } catch (err) {
     console.error("Error toggling star:", err.message);
