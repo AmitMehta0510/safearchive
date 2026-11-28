@@ -73,7 +73,7 @@ const Profile = () => {
     }
   };
   const [loading, setLoading] = useState(true);
-  const { setCurrentUser } = useAuth();
+  const { logout } = useAuth();
 
   const currentUserId = localStorage.getItem("userId");
 
@@ -153,12 +153,8 @@ const Profile = () => {
     }
   };
 
-  const handleSignOut = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("userId");
-    setCurrentUser(null);
-    window.location.href = "/auth";
-  };
+  const { logout: signOut } = useAuth();
+  const handleSignOut = signOut;
 
   return (
     <>

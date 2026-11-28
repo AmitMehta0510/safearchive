@@ -36,7 +36,9 @@ const Signup = () => {
         password,
         username: username.trim(),
       });
-      localStorage.setItem("token", res.data.token);
+      // Access token stays in memory only (XSS-safe); refresh token is httpOnly cookie
+      const { setAccessToken } = await import("../../config/api");
+      setAccessToken(res.data.token);
       localStorage.setItem("userId", res.data.userId);
       setCurrentUser(res.data.userId);
       window.location.href = "/";

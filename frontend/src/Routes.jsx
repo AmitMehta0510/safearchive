@@ -13,27 +13,29 @@ import RepoDetail from "./components/repo/RepoDetail";
 import { useAuth } from "./authContext";
 
 const ProjectRoutes = () => {
-  const { currentUser, setCurrentUser } = useAuth();
+  const { currentUser, setCurrentUser, authLoading } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
-    const userIdFromStorage = localStorage.getItem("userId");
+    if (authLoading) return; // wait for silent refresh to complete
 
-    if (userIdFromStorage && !currentUser) {
-      setCurrentUser(userIdFromStorage);
+    const userId = localStorage.getItem("userId");
+
+    if (userId && !currentUser) {
+      setCurrentUser(userId);
     }
 
     if (
-      !userIdFromStorage &&
+      !userId &&
       !["/auth", "/signup"].includes(window.location.pathname)
     ) {
       navigate("/auth");
     }
 
-    if (userIdFromStorage && window.location.pathname === "/auth") {
+    if (userId && window.location.pathname === "/auth") {
       navigate("/");
     }
-  }, [currentUser, navigate, setCurrentUser]);
+  }, [currentUser, navigate, setCurrentUser, authLoading]);
 
   let element = useRoutes([
     {

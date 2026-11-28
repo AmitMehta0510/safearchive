@@ -7,6 +7,7 @@ const Issue = require("../models/issueModel");
 const { sendNotification } = require("../utils/notifyHelper");
 
 const getJwtSecret = () => process.env.JWT_SECRET_KEY || "safearchive_jwt_secret";
+const getRefreshSecret = () => process.env.JWT_REFRESH_SECRET || "safearchive_refresh_secret";
 
 // ── Helper: parse pagination params ──────────────────────────────────────────
 function getPagination(query) {
@@ -33,11 +34,19 @@ const signup = async (req, res) => {
     const newUser = new User({ username, email, password: hashedPassword });
     const savedUser = await newUser.save();
 
-    const token = jwt.sign({ id: savedUser._id }, getJwtSecret(), { expiresIn: "7d" });
+    const accessToken = jwt.sign({ id: savedUser._id }, getJwtSecret(), { expiresIn: "15m" });
+    const refreshToken = jwt.sign({ id: savedUser._id }, getRefreshSecret(), { expiresIn: "7d" });
+
+    res.cookie("refreshToken", refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+    });
 
     res.status(201).json({
       message: "User registered successfully!",
-      token,
+      token: accessToken,
       userId: savedUser._id,
       username: savedUser.username,
       email: savedUser.email,
@@ -66,10 +75,18 @@ const login = async (req, res) => {
       return res.status(400).json({ message: "Invalid Credentials!" });
     }
 
-    const token = jwt.sign({ id: user._id }, getJwtSecret(), { expiresIn: "7d" });
+    const accessToken = jwt.sign({ id: user._id }, getJwtSecret(), { expiresIn: "15m" });
+    const refreshToken = jwt.sign({ id: user._id }, getRefreshSecret(), { expiresIn: "7d" });
+
+    res.cookie("refreshToken", refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+    });
 
     res.json({
-      token,
+      token: accessToken,
       userId: user._id,
       username: user.username,
       email: user.email,
@@ -77,6 +94,38 @@ const login = async (req, res) => {
   } catch (err) {
     console.error("Error during login:", err.message);
     res.status(500).json({ message: "Server error during login" });
+  }
+};
+
+// ── Logout ────────────────────────────────────────────────────────────────────
+const logout = (req, res) => {
+  res.clearCookie("refreshToken", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+  });
+  res.status(200).json({ message: "Logged out successfully" });
+};
+
+// ── Refresh Token ─────────────────────────────────────────────────────────────
+const refreshToken = (req, res) => {
+  const token = req.cookies?.refreshToken;
+  if (!token) {
+    return res.status(401).json({ message: "No refresh token provided." });
+  }
+
+  try {
+    const decoded = jwt.verify(token, getRefreshSecret());
+    const newAccessToken = jwt.sign({ id: decoded.id }, getJwtSecret(), { expiresIn: "15m" });
+    res.json({ token: newAccessToken });
+  } catch (err) {
+    console.error("Refresh token verification failed:", err.message);
+    res.clearCookie("refreshToken", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+    });
+    res.status(401).json({ message: "Refresh token expired or invalid. Please log in again." });
   }
 };
 
@@ -488,6 +537,8 @@ module.exports = {
   togglePinRepo,
   signup,
   login,
+  logout,
+  refreshToken,
   getAllUsers,
   searchUsers,
   getUserProfile,

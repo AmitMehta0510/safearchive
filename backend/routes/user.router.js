@@ -1,11 +1,13 @@
 const express = require("express");
 const userController = require("../controllers/userController");
+const cookieParser = require("cookie-parser");
 const tokenController = require("../controllers/tokenController");
 const authMiddleware = require("../middleware/authMiddleware");
 const validate = require("../middleware/validate");
 const { validateSignup, validateLogin, validateUpdateProfile } = require("../validators/userValidators");
 
 const userRouter = express.Router();
+userRouter.use(cookieParser());
 
 // ── Public ────────────────────────────────────────────────────────────────────
 userRouter.get("/allUsers", userController.getAllUsers);
@@ -15,6 +17,8 @@ userRouter.get("/user/contributions/:id", userController.getUserContributions);
 
 userRouter.post("/signup", validateSignup, validate, userController.signup);
 userRouter.post("/login", validateLogin, validate, userController.login);
+userRouter.post("/logout", userController.logout);
+userRouter.post("/refresh-token", userController.refreshToken);
 
 // ── Protected Profile ─────────────────────────────────────────────────────────
 userRouter.get("/user/me", authMiddleware, tokenController.getCurrentUser);
