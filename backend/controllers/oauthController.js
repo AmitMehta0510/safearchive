@@ -3,15 +3,18 @@ const GoogleStrategy = require("passport-google-oauth20").Strategy;
 const jwt = require("jsonwebtoken");
 const User = require("../models/userModel");
 
-// ── Passport Google Strategy ───────────────────────────────────────────────────
-passport.use(
-  new GoogleStrategy(
-    {
-      clientID: process.env.GOOGLE_CLIENT_ID,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-      callbackURL: process.env.GOOGLE_CALLBACK_URL || "http://localhost:3000/auth/google/callback",
-    },
-    async (accessToken, refreshToken, profile, done) => {
+// ── Passport Google Strategy (lazy — only register when credentials are set) ──
+const OAUTH_ENABLED = !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+
+if (OAUTH_ENABLED) {
+  passport.use(
+    new GoogleStrategy(
+      {
+        clientID: process.env.GOOGLE_CLIENT_ID,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+        callbackURL: process.env.GOOGLE_CALLBACK_URL || "http://localhost:3000/auth/google/callback",
+      },
+      async (accessToken, refreshToken, profile, done) => {
       try {
         const email = profile.emails?.[0]?.value;
         if (!email) return done(new Error("No email from Google"), null);
@@ -53,10 +56,11 @@ passport.use(
       }
     }
   )
-);
+  );  // end passport.use
+} // end if (OAUTH_ENABLED)
 
 // Minimal session serialization (we don't use sessions for auth — just for OAuth flow)
-passport.serializeUser((user, done) => done(null, user._id.toString()));
+passport.serializeUser((user, done) => done(null, user ? user._id.toString() : null));
 passport.deserializeUser(async (id, done) => {
   try {
     const user = await User.findById(id);
@@ -79,39 +83,40 @@ function issueTokens(user) {
 
 // ── Controllers ───────────────────────────────────────────────────────────────
 
-/** GET /auth/google  — redirect to Google */
-const googleLogin = passport.authenticate("google", {
-  scope: ["profile", "email"],
-  session: true,
-});
+/** GET /auth/google  — redirect to Google (disabled if not configured) */
+const googleLogin = OAUTH_ENABLED
+  ? passport.authenticate("google", { scope: ["profile", "email"], session: true })
+  : (req, res) => res.status(503).json({ error: "Google OAuth is not configured on this server." });
 
 /** GET /auth/google/callback  — handle Google callback */
-const googleCallback = [
-  passport.authenticate("google", {
-    failureRedirect: `${process.env.CLIENT_URL || "http://localhost:5173"}/login?error=oauth_failed`,
-    session: true,
-  }),
-  async (req, res) => {
-    const user = req.user;
-    const { accessToken, refreshToken } = issueTokens(user);
+const googleCallback = OAUTH_ENABLED
+  ? [
+      passport.authenticate("google", {
+        failureRedirect: `${process.env.CLIENT_URL || "http://localhost:5173"}/login?error=oauth_failed`,
+        session: true,
+      }),
+      async (req, res) => {
+        const user = req.user;
+        const { accessToken, refreshToken } = issueTokens(user);
 
-    // Set 7-day httpOnly refresh cookie
-    res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+        // Set 7-day httpOnly refresh cookie
+        res.cookie("refreshToken", refreshToken, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+          maxAge: 7 * 24 * 60 * 60 * 1000,
+        });
 
-    // Redirect to frontend with access token + user info in query params
-    const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
-    const params = new URLSearchParams({
-      access_token: accessToken,
-      userId: user._id.toString(),
-      username: user.username,
-    });
-    res.redirect(`${clientUrl}/oauth-callback?${params.toString()}`);
-  },
-];
+        // Redirect to frontend with access token + user info in query params
+        const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
+        const params = new URLSearchParams({
+          access_token: accessToken,
+          userId: user._id.toString(),
+          username: user.username,
+        });
+        res.redirect(`${clientUrl}/oauth-callback?${params.toString()}`);
+      },
+    ]
+  : (req, res) => res.status(503).json({ error: "Google OAuth is not configured on this server." });
 
 module.exports = { googleLogin, googleCallback };
