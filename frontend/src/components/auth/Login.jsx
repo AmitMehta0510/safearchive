@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import api from "../../config/api";
 import { useAuth } from "../../authContext";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import "./auth.css";
 import usePageMeta from "../../hooks/usePageMeta";
 
@@ -13,6 +13,7 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const { setCurrentUser } = useAuth();
+  const navigate = useNavigate();
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -28,7 +29,7 @@ const Login = () => {
       setAccessToken(res.data.token);
       localStorage.setItem("userId", res.data.userId);
       setCurrentUser(res.data.userId);
-      window.location.href = "/";
+      navigate("/", { replace: true });
     } catch (err) {
       const msg = err.response?.data?.message || "Login failed. Please check your credentials.";
       setError(msg);

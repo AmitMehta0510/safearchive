@@ -9,6 +9,17 @@ const { sendNotification } = require("../utils/notifyHelper");
 const getJwtSecret = () => process.env.JWT_SECRET_KEY || "safearchive_jwt_secret";
 const getRefreshSecret = () => process.env.JWT_REFRESH_SECRET || "safearchive_refresh_secret";
 
+function getRefreshCookieOptions(includeMaxAge = true) {
+  const isProd = process.env.NODE_ENV === "production";
+  const opts = {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: isProd ? "none" : "lax",
+  };
+  if (includeMaxAge) opts.maxAge = 7 * 24 * 60 * 60 * 1000; // 7 days
+  return opts;
+}
+
 // ── Helper: parse pagination params ──────────────────────────────────────────
 function getPagination(query) {
   const page = Math.max(1, parseInt(query.page) || 1);
@@ -37,12 +48,7 @@ const signup = async (req, res) => {
     const accessToken = jwt.sign({ id: savedUser._id }, getJwtSecret(), { expiresIn: "15m" });
     const refreshToken = jwt.sign({ id: savedUser._id }, getRefreshSecret(), { expiresIn: "7d" });
 
-    res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-    });
+    res.cookie("refreshToken", refreshToken, getRefreshCookieOptions(true));
 
     res.status(201).json({
       message: "User registered successfully!",
@@ -78,12 +84,7 @@ const login = async (req, res) => {
     const accessToken = jwt.sign({ id: user._id }, getJwtSecret(), { expiresIn: "15m" });
     const refreshToken = jwt.sign({ id: user._id }, getRefreshSecret(), { expiresIn: "7d" });
 
-    res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-    });
+    res.cookie("refreshToken", refreshToken, getRefreshCookieOptions(true));
 
     res.json({
       token: accessToken,
@@ -99,11 +100,7 @@ const login = async (req, res) => {
 
 // ── Logout ────────────────────────────────────────────────────────────────────
 const logout = (req, res) => {
-  res.clearCookie("refreshToken", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-  });
+  res.clearCookie("refreshToken", getRefreshCookieOptions(false));
   res.status(200).json({ message: "Logged out successfully" });
 };
 
@@ -120,11 +117,7 @@ const refreshToken = (req, res) => {
     res.json({ token: newAccessToken });
   } catch (err) {
     console.error("Refresh token verification failed:", err.message);
-    res.clearCookie("refreshToken", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-    });
+    res.clearCookie("refreshToken", getRefreshCookieOptions(false));
     res.status(401).json({ message: "Refresh token expired or invalid. Please log in again." });
   }
 };

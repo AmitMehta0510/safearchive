@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import api from "../../config/api";
 import { useAuth } from "../../authContext";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import "./auth.css";
 
 const Signup = () => {
@@ -11,6 +11,7 @@ const Signup = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const { setCurrentUser } = useAuth();
+  const navigate = useNavigate();
 
   const USERNAME_REGEX = /^[a-zA-Z0-9._-]+$/;
 
@@ -41,7 +42,7 @@ const Signup = () => {
       setAccessToken(res.data.token);
       localStorage.setItem("userId", res.data.userId);
       setCurrentUser(res.data.userId);
-      window.location.href = "/";
+      navigate("/", { replace: true });
     } catch (err) {
       const data = err.response?.data;
       // express-validator returns { error, details: [{field, message}] }
