@@ -8,6 +8,7 @@ import Login from "./components/auth/Login";
 import Signup from "./components/auth/Signup";
 import CreateRepository from "./components/CreateRepository";
 import RepoDetail from "./components/repo/RepoDetail";
+import SearchPage from "./components/search/SearchPage";
 
 // Auth Context
 import { useAuth } from "./authContext";
@@ -69,6 +70,10 @@ const ProjectRoutes = () => {
     {
       path: "/repo/detail/:id",
       element: <RepoDetail />,
+    },
+    {
+      path: "/search",
+      element: <SearchPage />,
     },
   ]);
 

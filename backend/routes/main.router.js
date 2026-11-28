@@ -7,6 +7,7 @@ const notificationRouter = require("./notification.router");
 const webhookRouter = require("./webhook.router");
 const actionRouter = require("./action.router");
 const releaseRouter = require("./release.router");
+const searchRouter = require("./search.router");
 
 const mainRouter = express.Router();
 
@@ -18,6 +19,7 @@ mainRouter.use(notificationRouter);
 mainRouter.use(webhookRouter);
 mainRouter.use(actionRouter);
 mainRouter.use(releaseRouter);
+mainRouter.use(searchRouter);
 
 mainRouter.get("/", (req, res) => {
   res.send("Hello, this is your SafeArchive Git Server API!");
